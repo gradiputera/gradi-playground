@@ -1,7 +1,7 @@
 # One image for Vercel (Container runtime), Docker Compose and Kubernetes (ADR 0003).
 # FrankenPHP serves Laravel from a single process (Caddy with PHP built in).
 
-FROM composer:2.11.2 AS composer
+FROM composer:2.11.3 AS composer
 
 FROM dunglas/frankenphp:1.14.0-php8.4.28-trixie AS build
 COPY --from=composer /usr/bin/composer /usr/bin/composer
