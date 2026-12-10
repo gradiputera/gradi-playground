@@ -63,7 +63,7 @@ Execution rules (read first):
 
 ## 3. ledger-service (design D1, D3, D4)
 
-- [ ] 3.1 Copy the files:
+- [x] 3.1 Copy the files:
   ```bash
   A=openspec/changes/eventing-end-to-end/assets
   cp -r "$A/services/ledger-service/." services/ledger-service/
@@ -77,7 +77,7 @@ Execution rules (read first):
     ```
   - `git add -A services/ledger-service contracts/openapi/ledger.yaml .github/workflows/ledger-service.yml && git diff --cached --name-status | grep -c '^M'` prints `8`;
   - `git diff --cached --name-status | grep -c '^A'` prints `13`.
-- [ ] 3.2 Run the build and tests from `services/ledger-service`:
+- [x] 3.2 Run the build and tests from `services/ledger-service`:
   ```bash
   eval "$(npx -y supabase@3.2.0 status -o env)"
   LEDGER_TEST_DATABASE_URL="postgres://ledger_service:local-dev-only-ledger@127.0.0.1:54322/postgres" \
@@ -87,7 +87,7 @@ Execution rules (read first):
   Verify:
   - the output ends with `BUILD SUCCESS`, and its summary line is `Tests run: 49, Failures: 0, Errors: 0, Skipped: 0`;
   - `grep -o 'tests="[0-9]*" errors="0" skipped="0" failures="0"' target/surefire-reports/TEST-io.github.gradiputera.ledger.integration.LocalStackTest.xml` prints `tests="10" errors="0" skipped="0" failures="0"`.
-- [ ] 3.3 Commit group 3 from the repository root: `git add -A services/ledger-service contracts/openapi/ledger.yaml .github/workflows/ledger-service.yml openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `feat(ledger-service): post payments with service tokens and publish ledger.entry-posted.v1`. Verify: `git status --porcelain` is empty (`target/` is gitignored).
+- [x] 3.3 Commit group 3 from the repository root: `git add -A services/ledger-service contracts/openapi/ledger.yaml .github/workflows/ledger-service.yml openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `feat(ledger-service): post payments with service tokens and publish ledger.entry-posted.v1`. Verify: `git status --porcelain` is empty (`target/` is gitignored).
 
 ## 4. notification-service (design D6, D8)
 

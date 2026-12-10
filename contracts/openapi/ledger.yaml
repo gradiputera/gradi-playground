@@ -23,14 +23,64 @@ paths:
                     const: ok
   /ledger/postings:
     post:
-      summary: Post a balanced journal entry for a payment outcome
+      summary: Post the journal entries for a payment outcome
+      description: |
+        Called by payment-service only, with a service token (ADR 0015). Applies the posting
+        rules of ADR 0006: success posts the settlement and fee lines; timeout posts them and then
+        a mirrored reversal; declined and insufficient funds post nothing. The fee is 3 % of the
+        amount, rounded down, and its lines are left out when it is zero. Idempotent on
+        `payment_id` for the token's user: a repeat returns the stored entries with `200`. Each
+        new entry publishes `ledger.entry-posted.v1` through the outbox in the same transaction.
+      security:
+        - serviceToken: []
+      parameters:
+        - name: traceparent
+          in: header
+          required: false
+          description: W3C trace context; the events keep its trace id.
+          schema:
+            type: string
+        - name: baggage
+          in: header
+          required: false
+          description: W3C baggage; `site=DRC` marks the events as produced at the DRC site.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostingRequest"
       responses:
+        "200":
+          description: Already posted (the stored entries are returned), or the scenario posts nothing (`entries` is empty).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostingResult"
         "201":
-          description: Entry posted.
+          description: Entries posted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostingResult"
+        "400":
+          description: The body is not a valid posting request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
-          description: Missing or invalid bearer token.
-        "501":
-          description: Not implemented yet (planned endpoint).
+          description: Missing or invalid service token. Supabase user tokens are not accepted here.
+        "413":
+          description: Request body larger than 16 KiB.
+        "500":
+          description: The posting could not be stored; nothing was posted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /ledger/journal:
     get:
       summary: List journal entries for the caller's sandbox
@@ -77,3 +127,79 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Short-lived ES256 token issued by payment-service (ADR 0015): `iss` payment-service,
+        `aud` ledger-service, `sub` the end user's id, `act.sub` payment-service, `iat` and `exp`
+        with a lifetime of at most 300 seconds. Verified with payment-service's public key.
+  schemas:
+    PostingRequest:
+      type: object
+      required: [payment_id, scenario, amount_minor, currency]
+      additionalProperties: false
+      properties:
+        payment_id:
+          type: string
+          format: uuid
+        scenario:
+          enum: [success, declined, timeout, insufficient_funds]
+        amount_minor:
+          type: integer
+          minimum: 1
+          maximum: 100000000
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+    PostingResult:
+      type: object
+      required: [payment_id, entries]
+      properties:
+        payment_id:
+          type: string
+          format: uuid
+        entries:
+          type: array
+          description: The payment entry, then its reversal for the timeout scenario.
+          items:
+            $ref: "#/components/schemas/JournalEntry"
+    JournalEntry:
+      type: object
+      required: [id, kind, currency, lines]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          enum: [payment, reversal]
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        lines:
+          type: array
+          minItems: 2
+          items:
+            $ref: "#/components/schemas/JournalLine"
+    JournalLine:
+      type: object
+      required: [account, debit_minor, credit_minor]
+      properties:
+        account:
+          type: string
+          pattern: "^[0-9]{4}$"
+        debit_minor:
+          type: integer
+          minimum: 0
+        credit_minor:
+          type: integer
+          minimum: 0
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string

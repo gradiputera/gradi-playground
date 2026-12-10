@@ -1,10 +1,12 @@
 package io.github.gradiputera.ledger;
 
 import io.github.gradiputera.ledger.auth.JwksLoader;
+import io.github.gradiputera.ledger.auth.ServiceTokenVerifier;
 import io.github.gradiputera.ledger.auth.TokenVerifier;
 import io.github.gradiputera.ledger.db.DatabaseUrl;
 import io.github.gradiputera.ledger.db.Migrations;
 import io.github.gradiputera.ledger.http.HttpApi;
+import io.github.gradiputera.ledger.posting.JdbcPostings;
 import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpServer;
 import io.vertx.core.http.HttpServerOptions;
@@ -35,25 +37,29 @@ public final class Main {
   private static void run() {
     String databaseUrl = System.getenv("DATABASE_URL");
     String supabaseUrl = System.getenv("SUPABASE_URL");
-    if (isBlank(databaseUrl) || isBlank(supabaseUrl)) {
-      throw new IllegalStateException("DATABASE_URL and SUPABASE_URL must be set");
+    String paymentServiceKey = System.getenv("PAYMENT_SERVICE_PUBLIC_KEY");
+    if (isBlank(databaseUrl) || isBlank(supabaseUrl) || isBlank(paymentServiceKey)) {
+      throw new IllegalStateException("DATABASE_URL, SUPABASE_URL and PAYMENT_SERVICE_PUBLIC_KEY must be set");
     }
     String portValue = System.getenv("PORT");
     int port = isBlank(portValue) ? 80 : Integer.parseInt(portValue);
 
     // Blocking JDBC work on the main thread, before any event loop exists.
-    int applied = Migrations.migrate(DatabaseUrl.parse(databaseUrl));
+    DatabaseUrl database = DatabaseUrl.parse(databaseUrl);
+    int applied = Migrations.migrate(database);
     LOG.info(() -> "migrations applied: " + applied);
 
     Vertx vertx = Vertx.vertx();
     TokenVerifier verifier = new TokenVerifier(vertx, JwksLoader.issuerFor(supabaseUrl));
     JwksLoader jwks = new JwksLoader(vertx, supabaseUrl, verifier);
     jwks.start().await();
+    ServiceTokenVerifier serviceTokens = new ServiceTokenVerifier(vertx, paymentServiceKey);
 
     HttpServer server = vertx.createHttpServer(new HttpServerOptions()
             .setIdleTimeout(60)
             .setMaxHeaderSize(16 * 1024))
-        .requestHandler(HttpApi.router(vertx, verifier::verify, jwks::onVerificationFailure))
+        .requestHandler(HttpApi.router(vertx, verifier::verify, jwks::onVerificationFailure,
+            serviceTokens::verify, new JdbcPostings(vertx, database)))
         .listen(port)
         .await();
     LOG.info(() -> "listening port=" + server.actualPort());

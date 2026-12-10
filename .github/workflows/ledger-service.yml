@@ -56,8 +56,10 @@ jobs:
         run: |
           git show "origin/${{ github.base_ref }}:contracts/openapi/ledger.yaml" > "$RUNNER_TEMP/ledger-base.yaml"
           cp contracts/openapi/ledger.yaml "$RUNNER_TEMP/ledger-revision.yaml"
+          cp services/ledger-service/oasdiff-ignore.txt "$RUNNER_TEMP/ledger-oasdiff-ignore.txt"
           docker run --rm -v "$RUNNER_TEMP:/specs:ro" tufin/oasdiff:v1.39.0 \
-            breaking --fail-on ERR /specs/ledger-base.yaml /specs/ledger-revision.yaml
+            breaking --fail-on ERR --err-ignore /specs/ledger-oasdiff-ignore.txt \
+            /specs/ledger-base.yaml /specs/ledger-revision.yaml
 
       - uses: supabase/setup-cli@v3
         with:
@@ -86,7 +88,7 @@ jobs:
       - name: Check that the integration tests ran
         run: |
           report=target/surefire-reports/TEST-io.github.gradiputera.ledger.integration.LocalStackTest.xml
-          grep -q 'tests="6"' "$report"
+          grep -q 'tests="10"' "$report"
           grep -q 'skipped="0"' "$report"
           grep -q 'failures="0"' "$report"
 
@@ -96,8 +98,13 @@ jobs:
       - name: Smoke test the container
         run: |
           eval "$(supabase status -o env)"
+          # Throwaway payment-service key pair; only the public half is passed to the container.
+          openssl ecparam -name prime256v1 -genkey -noout \
+            | openssl pkcs8 -topk8 -nocrypt -out "$RUNNER_TEMP/payment-service.key"
+          openssl ec -in "$RUNNER_TEMP/payment-service.key" -pubout -out "$RUNNER_TEMP/payment-service.pub"
           docker run -d --name ledger-service --network host \
             -e PORT=8082 -e DATABASE_URL="$LOCAL_DATABASE_URL" -e SUPABASE_URL="$API_URL" \
+            -e PAYMENT_SERVICE_PUBLIC_KEY="$(cat "$RUNNER_TEMP/payment-service.pub")" \
             ledger-service:ci
           for i in $(seq 1 60); do
             curl -fsS http://127.0.0.1:8082/health && break
