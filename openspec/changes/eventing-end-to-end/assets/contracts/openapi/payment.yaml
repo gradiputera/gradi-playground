@@ -1,0 +1,164 @@
+openapi: 3.1.0
+x-status: planned
+info:
+  title: payment-service API
+  version: 0.1.0
+servers: []
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      summary: Health check
+      security: []
+      responses:
+        "200":
+          description: Service is healthy.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    const: ok
+  /payments:
+    post:
+      summary: Simulate a payment (requires an idempotency key)
+      description: >-
+        Simulates a payment for the caller. For the success and timeout scenarios the outcome is posted
+        to ledger-service first. The payment and its `payment.succeeded.v1` or `payment.failed.v1`
+        event are stored in one transaction. A repeated Idempotency-Key returns the original payment.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: 1 to 255 characters, unique per payment for the caller.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: traceparent
+          in: header
+          required: false
+          description: W3C trace context; the payment's events and ledger call continue this trace.
+          schema:
+            type: string
+        - name: baggage
+          in: header
+          required: false
+          description: W3C baggage; the member `site=DRC` selects the DRC site, anything else means DC.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentRequest"
+      responses:
+        "200":
+          description: The Idempotency-Key was used before; the original payment is returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "201":
+          description: Payment simulated; outcome returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "400":
+          description: >-
+            Missing or invalid Idempotency-Key (`missing_idempotency_key`) or invalid body
+            (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Missing or invalid bearer token.
+        "500":
+          description: The payment could not be recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: >-
+            ledger-service did not accept the posting (`ledger_unavailable`). Nothing was stored; retry
+            with the same Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /sandbox/reset:
+    post:
+      summary: Reset the caller's payments to seed
+      responses:
+        "200":
+          description: Caller's rows were deleted and the seed was re-applied.
+        "401":
+          description: Missing or invalid bearer token.
+        "501":
+          description: Not implemented yet (planned endpoint).
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    PaymentRequest:
+      type: object
+      additionalProperties: false
+      required: [amount_minor, currency, scenario]
+      properties:
+        amount_minor:
+          type: integer
+          minimum: 1
+          maximum: 100000000
+          description: Amount in integer minor units of the currency.
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          description: ISO 4217 code.
+        scenario:
+          type: string
+          enum: [success, declined, timeout, insufficient_funds]
+        recipient_email:
+          type: [string, "null"]
+          maxLength: 254
+          description: >-
+            Optional address for the outcome email. Personal data: it is passed on only in the event
+            for notification-service and is not stored by payment-service.
+    Payment:
+      type: object
+      additionalProperties: false
+      required: [id, amount_minor, currency, scenario, outcome, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Derived from the caller and the Idempotency-Key, so a retry has the same id.
+        amount_minor:
+          type: integer
+        currency:
+          type: string
+        scenario:
+          type: string
+          enum: [success, declined, timeout, insufficient_funds]
+        outcome:
+          type: string
+          enum: [succeeded, failed]
+        created_at:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string

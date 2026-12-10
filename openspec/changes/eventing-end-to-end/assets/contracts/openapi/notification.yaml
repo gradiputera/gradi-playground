@@ -1,0 +1,85 @@
+openapi: 3.1.0
+x-status: planned
+info:
+  title: notification-service API
+  version: 0.1.0
+servers: []
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      summary: Health check
+      security: []
+      responses:
+        "200":
+          description: Service is healthy.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    const: ok
+  /events:
+    post:
+      summary: Receive a signed CloudEvent from the dispatcher
+      description: >-
+        Signed with the Standard Webhooks headers webhook-id, webhook-timestamp and
+        webhook-signature (ADR 0005). A verified event is recorded in the inbox first, so a
+        redelivery has no further effect. payment.succeeded.v1 and payment.failed.v1 send the fixed
+        email template to data.recipient_email, within 3 emails per user and 100 in total per UTC
+        day; platform.sandbox-nightly-reset.v1 deletes every stored email; other types are only
+        recorded. An email failure never changes the response.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/cloudevents+json:
+            schema:
+              type: object
+              required: [id, type]
+              properties:
+                id:
+                  type: string
+                  minLength: 1
+                type:
+                  type: string
+      responses:
+        "204":
+          description: Event accepted (processed now or already seen).
+        "400":
+          description: Signed body is not a well-formed event; nothing was recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Signature or timestamp check failed.
+        "413":
+          description: Body larger than 256 KiB.
+  /sandbox/reset:
+    post:
+      summary: Delete the caller's notifications and stored addresses
+      responses:
+        "200":
+          description: Caller's rows were deleted.
+        "401":
+          description: Missing or invalid bearer token.
+        "501":
+          description: Not implemented yet (planned endpoint).
+components:
+  schemas:
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795340632367,
+      "tag": "0000_create_inbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795444286386,
+      "tag": "0001_create_emails",
+      "breakpoints": true
+    }
+  ]
+}
