@@ -178,7 +178,7 @@ Execution rules (read first):
 
 ## 8. Checks and pull request
 
-- [ ] 8.1 Run the repository-wide checks:
+- [x] 8.1 Run the repository-wide checks:
   - every asset matches its copy; this prints nothing:
     ```bash
     A=openspec/changes/eventing-end-to-end/assets
@@ -191,7 +191,7 @@ Execution rules (read first):
     go run github.com/oasdiff/oasdiff@v1.39.0 breaking --fail-on ERR --err-ignore services/<svc>-service/oasdiff-ignore.txt "$TEMP/<svc>-base.yaml" contracts/openapi/<svc>.yaml
     ```
   - the branch scan: `"/c/Users/vsiss/AppData/Local/Microsoft/WinGet/Packages/Gitleaks.Gitleaks_Microsoft.Winget.Source_8wekyb3d8bbwe/gitleaks.exe" git --log-opts="origin/main..HEAD" --redact .` prints `no leaks found`.
-- [ ] 8.2 Mark this task `- [x]`, `git add openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `docs(openspec): complete eventing-end-to-end tasks`. Push with `git push -u origin feat/eventing-end-to-end`. Open the pull request with `gh pr create --base main --head feat/eventing-end-to-end --title "feat: eventing end to end (roadmap step 4)" --body-file <file>`. Write the body file in the system temp directory (`$TEMP`), not in the repository. The body has:
+- [x] 8.2 Mark this task `- [x]`, `git add openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `docs(openspec): complete eventing-end-to-end tasks`. Push with `git push -u origin feat/eventing-end-to-end`. Open the pull request with `gh pr create --base main --head feat/eventing-end-to-end --title "feat: eventing end to end (roadmap step 4)" --body-file <file>`. Write the body file in the system temp directory (`$TEMP`), not in the repository. The body has:
   - `## Summary`:
     - payment-service `POST /payments`;
     - ledger-service `POST /ledger/postings` with service tokens;
