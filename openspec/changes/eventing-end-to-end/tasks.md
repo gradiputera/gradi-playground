@@ -91,7 +91,7 @@ Execution rules (read first):
 
 ## 4. notification-service (design D6, D8)
 
-- [ ] 4.1 Copy the files:
+- [x] 4.1 Copy the files:
   ```bash
   A=openspec/changes/eventing-end-to-end/assets
   cp -r "$A/services/notification-service/." services/notification-service/
@@ -106,8 +106,8 @@ Execution rules (read first):
     ```
   - `git add -A services/notification-service contracts/openapi/notification.yaml .github/workflows/notification-service.yml supabase/config.toml && git diff --cached --name-status | grep -c '^M'` prints `14`;
   - `git diff --cached --name-status | grep -c '^A'` prints `9`.
-- [ ] 4.2 Restart the local stack so Mailpit exposes its SMTP port: `npx -y supabase@3.2.0 stop`, then `npx -y supabase@3.2.0 start`. Verify: `docker ps --format '{{.Ports}}' | grep -c '54325->1025'` prints `1`.
-- [ ] 4.3 Run the checks from `services/notification-service`:
+- [x] 4.2 Restart the local stack so Mailpit exposes its SMTP port: `npx -y supabase@3.2.0 stop`, then `npx -y supabase@3.2.0 start`. Verify: `docker ps --format '{{.Ports}}' | grep -c '54325->1025'` prints `1`.
+- [x] 4.3 Run the checks from `services/notification-service`:
   ```bash
   npm ci --no-audit --no-fund
   npm run typecheck
@@ -118,7 +118,7 @@ Execution rules (read first):
     npm test
   ```
   Verify: the typecheck exits 0, and the test summary shows `ℹ tests 39`, `ℹ pass 39`, `ℹ fail 0` and `ℹ skipped 0`.
-- [ ] 4.4 Commit group 4 from the repository root: `git add -A services/notification-service contracts/openapi/notification.yaml .github/workflows/notification-service.yml supabase/config.toml openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `feat(notification-service): send the payment email from verified events`. Verify: `git status --porcelain` is empty (`node_modules/` is gitignored).
+- [x] 4.4 Commit group 4 from the repository root: `git add -A services/notification-service contracts/openapi/notification.yaml .github/workflows/notification-service.yml supabase/config.toml openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `feat(notification-service): send the payment email from verified events`. Verify: `git status --porcelain` is empty (`node_modules/` is gitignored).
 
 ## 5. reporting-service (design D7)
 

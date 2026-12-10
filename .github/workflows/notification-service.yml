@@ -60,8 +60,10 @@ jobs:
         run: |
           git show "origin/${{ github.base_ref }}:contracts/openapi/notification.yaml" > "$RUNNER_TEMP/notification-base.yaml"
           cp contracts/openapi/notification.yaml "$RUNNER_TEMP/notification-revision.yaml"
+          cp services/notification-service/oasdiff-ignore.txt "$RUNNER_TEMP/notification-oasdiff-ignore.txt"
           docker run --rm -v "$RUNNER_TEMP:/specs:ro" tufin/oasdiff:v1.39.0 \
-            breaking --fail-on ERR /specs/notification-base.yaml /specs/notification-revision.yaml
+            breaking --fail-on ERR --err-ignore /specs/notification-oasdiff-ignore.txt \
+            /specs/notification-base.yaml /specs/notification-revision.yaml
 
       - uses: supabase/setup-cli@v3
         with:
@@ -73,22 +75,25 @@ jobs:
           echo '[]' > supabase/signing_keys.json
           supabase gen signing-key --algorithm ES256 --append
 
-      # Database, auth and gateway only.
+      # Database, auth, gateway and Mailpit (SMTP on 54325, see [inbucket] in supabase/config.toml).
       - name: Start the local Supabase stack
         working-directory: .
-        run: supabase start -x realtime,storage-api,imgproxy,mailpit,studio,edge-runtime,logflare,vector,supavisor
+        run: supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor
 
-      # Unit and HTTP tests, plus the integration tests against the local stack. The summary must
-      # count all 17 tests as passed, so the integration tests cannot pass by being skipped.
+      # Unit and HTTP tests, plus the integration tests against the local stack and its Mailpit.
+      # The summary must count all 39 tests as passed, so the integration tests cannot pass by being
+      # skipped.
       - name: Tests
         run: |
           eval "$(supabase status -o env)"
           NOTIFICATION_TEST_DATABASE_URL="$LOCAL_DATABASE_URL" \
           NOTIFICATION_TEST_SUPABASE_URL="$API_URL" \
           NOTIFICATION_TEST_SUPABASE_KEY="$PUBLISHABLE_KEY" \
+          NOTIFICATION_TEST_SMTP_PORT=54325 \
+          NOTIFICATION_TEST_MAILPIT_URL="$MAILPIT_URL" \
             npm test 2>&1 | tee "$RUNNER_TEMP/notification-tests.txt"
-          grep -q "^ℹ tests 17$" "$RUNNER_TEMP/notification-tests.txt"
-          grep -q "^ℹ pass 17$" "$RUNNER_TEMP/notification-tests.txt"
+          grep -q "^ℹ tests 39$" "$RUNNER_TEMP/notification-tests.txt"
+          grep -q "^ℹ pass 39$" "$RUNNER_TEMP/notification-tests.txt"
           grep -q "^ℹ skipped 0$" "$RUNNER_TEMP/notification-tests.txt"
 
       - name: Build the container image
@@ -102,6 +107,8 @@ jobs:
           docker run -d --name notification-service --network host \
             -e PORT=8084 -e DATABASE_URL="$LOCAL_DATABASE_URL" -e SUPABASE_URL="$API_URL" \
             -e WEBHOOK_SECRET="$webhook_secret" \
+            -e SMTP_HOST=127.0.0.1 -e SMTP_PORT=54325 -e SMTP_SECURE=false \
+            -e MAIL_FROM="gradi-playground <sandbox@localhost>" \
             notification-service:ci
           for i in $(seq 1 60); do
             curl -fsS http://127.0.0.1:8084/health && break

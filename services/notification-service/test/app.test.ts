@@ -10,6 +10,7 @@ const NOW = 1_800_000_000;
 
 let server: Server;
 let base: string;
+const handled: string[] = [];
 
 before(async () => {
   const app = createApp({
@@ -21,6 +22,11 @@ before(async () => {
       return { userId: 'user-1', anonymous: true };
     },
     webhookKey: KEY,
+    // Stand-in for the event processor, which has its own tests.
+    handleEvent: async (body) => {
+      handled.push(body);
+      return { status: body.startsWith('{') ? 204 : 400 };
+    },
     nowSeconds: () => NOW,
   });
   server = app.listen(0);
@@ -54,7 +60,7 @@ describe('http api', () => {
     assert.equal(((await good.json()) as { error: string }).error, 'not_implemented');
   });
 
-  it('accepts only correctly signed webhooks on /events, then answers 501', async () => {
+  it('passes only correctly signed webhooks on /events to the processor', async () => {
     const body = '{"specversion":"1.0","id":"evt-1","type":"payment.succeeded.v1"}';
     const signed = {
       'content-type': 'application/cloudevents+json',
@@ -69,8 +75,27 @@ describe('http api', () => {
     const tampered = await fetch(`${base}/events`, { method: 'POST', body: `${body} `, headers: signed });
     assert.equal(tampered.status, 401);
 
+    assert.deepEqual(handled, [], 'rejected requests never reach the processor');
+
     const valid = await fetch(`${base}/events`, { method: 'POST', body, headers: signed });
-    assert.equal(valid.status, 501);
+    assert.equal(valid.status, 204);
+    assert.equal(await valid.text(), '');
+    assert.deepEqual(handled, [body], 'the processor gets the exact raw body');
+  });
+
+  it('answers 400 when the processor rejects a signed body', async () => {
+    const body = 'not json';
+    const res = await fetch(`${base}/events`, {
+      method: 'POST',
+      body,
+      headers: {
+        'webhook-id': 'evt-2',
+        'webhook-timestamp': String(NOW),
+        'webhook-signature': `v1,${sign(KEY, 'evt-2', NOW, body)}`,
+      },
+    });
+    assert.equal(res.status, 400);
+    assert.equal(((await res.json()) as { error: string }).error, 'invalid_event');
   });
 
   it('answers 404 and 405 as JSON', async () => {
