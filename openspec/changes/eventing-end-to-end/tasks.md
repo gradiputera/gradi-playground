@@ -122,7 +122,7 @@ Execution rules (read first):
 
 ## 5. reporting-service (design D7)
 
-- [ ] 5.1 Copy the files:
+- [x] 5.1 Copy the files:
   ```bash
   A=openspec/changes/eventing-end-to-end/assets
   cp -r "$A/services/reporting-service/." services/reporting-service/
@@ -136,7 +136,7 @@ Execution rules (read first):
     ```
   - `git add -A services/reporting-service contracts/openapi/reporting.yaml .github/workflows/reporting-service.yml && git diff --cached --name-status | grep -c '^M'` prints `7`;
   - `git diff --cached --name-status | grep -c '^A'` prints `3`.
-- [ ] 5.2 Run the checks from `services/reporting-service`:
+- [x] 5.2 Run the checks from `services/reporting-service`:
   ```bash
   uv sync --locked
   uv run ruff check .
@@ -148,7 +148,7 @@ Execution rules (read first):
     uv run pytest
   ```
   Verify: Ruff prints `All checks passed!` and no files to reformat, mypy prints `Success: no issues found in 15 source files`, and pytest's last line starts with `28 passed in` (no `skipped`, `failed` or `error`).
-- [ ] 5.3 Commit group 5 from the repository root: `git add -A services/reporting-service contracts/openapi/reporting.yaml .github/workflows/reporting-service.yml openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `feat(reporting-service): build payments per day from verified events`. Verify: `git status --porcelain` is empty.
+- [x] 5.3 Commit group 5 from the repository root: `git add -A services/reporting-service contracts/openapi/reporting.yaml .github/workflows/reporting-service.yml openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `feat(reporting-service): build payments per day from verified events`. Verify: `git status --porcelain` is empty.
 
 ## 6. End-to-end check (design D8)
 

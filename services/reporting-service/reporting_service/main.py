@@ -8,7 +8,8 @@ import uvicorn
 from reporting_service import log
 from reporting_service.app import create_app
 from reporting_service.auth import JwksKeys, TokenVerifier, issuer_for
-from reporting_service.db import migrate
+from reporting_service.db import create_db_engine, migrate
+from reporting_service.store import DatabaseStore
 from reporting_service.webhooks import webhook_key
 
 
@@ -31,7 +32,7 @@ def main() -> None:
     issuer = issuer_for(supabase_url)
     verifier = TokenVerifier(JwksKeys(f"{issuer}/.well-known/jwks.json"), issuer)
     config = uvicorn.Config(
-        create_app(verifier, key),
+        create_app(verifier, key, DatabaseStore(create_db_engine(database_url))),
         host="0.0.0.0",  # noqa: S104 - the container must accept outside connections
         port=port,
         log_config=None,
