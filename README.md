@@ -85,7 +85,7 @@ A payment writes its event to an outbox in the same transaction as the change. A
 
 ## Authentication
 
-Supabase Auth is the authorization server and Google is the identity provider, using Authorization Code with PKCE. The Nuxt BFF exchanges the code on the server and keeps tokens in `httpOnly` cookies. Each service validates the JWT itself through JWKS. Visitors start as guests and keep their data when they sign in with Google. See [ADR 0007](architecture/adr/0007-oauth2-oidc-with-supabase-auth.md) and the [auth model](docs/security/auth.md).
+Supabase Auth is the authorization server and Google is the identity provider, using Authorization Code with PKCE. The Nuxt BFF exchanges the code on the server and keeps tokens in `httpOnly` cookies. Each service validates the JWT itself through JWKS; payment-service calls ledger-service with a short-lived token it signs itself ([ADR 0015](architecture/adr/0015-service-to-service-tokens.md)). Visitors start as guests and keep their data when they sign in with Google. See [ADR 0007](architecture/adr/0007-oauth2-oidc-with-supabase-auth.md) and the [auth model](docs/security/auth.md).
 
 ## Routes
 
@@ -129,13 +129,14 @@ gradi-playground/
 │   ├── ansible/                  Reserved for future VM provisioning
 │   └── observability/            OTel, Grafana Cloud and dashboards as code
 ├── architecture/
-│   ├── adr/                      Architecture decision records (0001-0014)
+│   ├── adr/                      Architecture decision records (0001-0015)
 │   ├── c4/                       C4 context and container diagrams
 │   ├── diagrams/                 Other diagrams (Mermaid)
 │   └── decisions/                Lightweight decision log
 ├── openspec/                     System-level specs and cross-service changes
 ├── docs/                         API, database, security, SRE, postmortems
 ├── load-tests/                   k6 scenarios (planned)
+├── scripts/                      End-to-end checks against the local stack
 ├── .github/                      Secret scan workflow, Dependabot, PR template
 ├── .claude/                      Claude Code settings (deny rules) and skills
 ├── CLAUDE.md                     Guidance for coding agents
@@ -157,7 +158,7 @@ Items are delivered one OpenSpec change at a time.
 | 1 | Supabase platform layer: config, Google and anonymous auth, schemas and roles bootstrap, pgmq queues and dispatcher, cron cleanup | Done |
 | 2 | `apps/web`: SSR main page, CSR playground hub, guest and Google PKCE flow, BFF basics | Done |
 | 3 | One pull request per service: skeleton, JWT middleware, own migrations, Dockerfile, CI, Vercel project | Done |
-| 4 | Eventing end to end (outbox, pgmq, dispatcher, consumers, DLQ and replay) and real email | Planned |
+| 4 | Eventing end to end (outbox, pgmq, dispatcher, consumers, DLQ and replay) and real email | Done |
 | 5 | Payment playground: timeline, general ledger section, DC/DRC panel, reset to seed | Planned |
 | 6 | Observability: OTel in each service, `otel-lgtm` in Compose, Grafana Cloud, dashboards as code, dashboards page | Planned |
 | 7 | Infrastructure: Compose, kind, Terraform, k6 load tests, PreToolUse hook restricting edits to the active service folder | Planned |

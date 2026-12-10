@@ -32,6 +32,7 @@ Accepted
 | 0012 | Simulated DC/DRC failover | Accepted | [0012-simulated-dc-drc-failover.md](0012-simulated-dc-drc-failover.md) |
 | 0013 | Spec-driven development with OpenSpec | Accepted | [0013-spec-driven-development-with-openspec.md](0013-spec-driven-development-with-openspec.md) |
 | 0014 | Real email via Gmail SMTP | Accepted | [0014-real-email-via-gmail-smtp.md](0014-real-email-via-gmail-smtp.md) |
+| 0015 | Service-to-service tokens | Accepted | [0015-service-to-service-tokens.md](0015-service-to-service-tokens.md) |
 
 Rows for ADRs that do not exist yet are filled in by the pull request that adds them.
 

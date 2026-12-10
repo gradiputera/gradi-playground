@@ -78,7 +78,15 @@ Each dependency is added only through an OpenSpec change that justifies it in `d
 
 ## Service-to-service calls
 
-Calls between services are planned to use the OAuth2 client credentials pattern: each caller obtains a short-lived token for the target audience. Until that is implemented, the BFF forwards the caller's access token and the service checks its audience. Sandbox reset fan-out also uses this path.
+Supabase Auth has no client credentials grant for machine clients, so a calling service issues a short-lived token itself ([ADR 0015](../../architecture/adr/0015-service-to-service-tokens.md)):
+
+- ES256, signed with the calling service's own EC P-256 private key (`SERVICE_TOKEN_PRIVATE_KEY`, set only in that service's environment);
+- `iss` is the calling service, `aud` the target service, `sub` the user the call is made for, and `act.sub` the calling service (the RFC 8693 actor claim);
+- `exp` is 60 seconds after `iat`; the target accepts at most 300 seconds of lifetime and 30 seconds of clock skew.
+
+The target checks the token with the caller's public key (for ledger-service, `PAYMENT_SERVICE_PUBLIC_KEY`) and refuses Supabase user tokens on service-only routes. Today the only such route is `POST /ledger/postings`, called by payment-service.
+
+Calls from the BFF to services still forward the caller's access token, and the service checks its audience. Sandbox reset fan-out also uses this path.
 
 ## Threat notes
 

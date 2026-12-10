@@ -161,11 +161,11 @@ Execution rules (read first):
   ```
   Verify: `cmp "$A/scripts/e2e-eventing.sh" scripts/e2e-eventing.sh && cmp "$A/.github/workflows/eventing-e2e.yml" .github/workflows/eventing-e2e.yml && echo SAME` prints `SAME`.
 - [x] 6.2 Run `bash scripts/e2e-eventing.sh` from the repository root. It builds and starts the four services, makes the payments and checks every hop, which takes a few minutes. Verify: its last line is `[e2e] PASS`. Afterwards, `curl -fs -o /dev/null http://127.0.0.1:8083/health || echo STOPPED` prints `STOPPED`.
-- [ ] 6.3 Commit group 6: `git add scripts/e2e-eventing.sh .github/workflows/eventing-e2e.yml openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `test: end-to-end check of the payment event flow`. Verify: `git status --porcelain` is empty.
+- [x] 6.3 Commit group 6: `git add scripts/e2e-eventing.sh .github/workflows/eventing-e2e.yml openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `test: end-to-end check of the payment event flow`. Verify: `git status --porcelain` is empty.
 
 ## 7. Documentation (ADR 0015)
 
-- [ ] 7.1 Copy the files:
+- [x] 7.1 Copy the files:
   ```bash
   A=openspec/changes/eventing-end-to-end/assets
   for f in architecture/adr/0015-service-to-service-tokens.md architecture/adr/README.md docs/security/auth.md README.md CLAUDE.md openspec/config.yaml; do cp "$A/$f" "$f"; done
@@ -174,7 +174,7 @@ Execution rules (read first):
   - `for f in architecture/adr/0015-service-to-service-tokens.md architecture/adr/README.md docs/security/auth.md README.md CLAUDE.md openspec/config.yaml; do cmp -s "$A/$f" "$f" || echo "DIFF $f"; done` prints nothing;
   - `git diff --stat -- README.md CLAUDE.md` shows `README.md` with `4 insertions(+), 3 deletions(-)` and `CLAUDE.md` with `3 insertions(+), 1 deletion(-)`;
   - `grep -c "| 4 | Eventing end to end .* | Done |" README.md` prints `1`.
-- [ ] 7.2 Commit group 7: `git add architecture/adr/0015-service-to-service-tokens.md architecture/adr/README.md docs/security/auth.md README.md CLAUDE.md openspec/config.yaml openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `docs: ADR 0015 service-to-service tokens and roadmap step 4 done`. Verify: `git status --porcelain` is empty.
+- [x] 7.2 Commit group 7: `git add architecture/adr/0015-service-to-service-tokens.md architecture/adr/README.md docs/security/auth.md README.md CLAUDE.md openspec/config.yaml openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `docs: ADR 0015 service-to-service tokens and roadmap step 4 done`. Verify: `git status --porcelain` is empty.
 
 ## 8. Checks and pull request
 
