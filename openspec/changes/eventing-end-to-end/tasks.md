@@ -21,7 +21,7 @@ Execution rules (read first):
 
 ## 1. Preflight
 
-- [ ] 1.1 Bring in `main` and check that no file this change replaces has changed since the design was written:
+- [x] 1.1 Bring in `main` and check that no file this change replaces has changed since the design was written:
   - Run `git fetch origin && git merge --no-edit origin/main`.
   - Run:
     ```bash
@@ -30,11 +30,11 @@ Execution rules (read first):
     ```
     It must print `UNCHANGED`. If it prints nothing, stop and report the output of `git diff --stat 598bb01 HEAD -- $(cd "$A" && find . -type f | sed 's|^\./||')`.
   - Verify the tools: `go version`, `java -version` (25), `mvn -v`, `node -v` (24 or later), `uv --version`, `openssl version` and `docker info --format '{{.ServerVersion}}'` all succeed.
-- [ ] 1.2 Make sure the local stack is running: `npx -y supabase@3.2.0 status`. If it reports that it is not running, run `npx -y supabase@3.2.0 start`. Verify: `npx -y supabase@3.2.0 status -o env | grep -c '^API_URL='` prints `1`.
+- [x] 1.2 Make sure the local stack is running: `npx -y supabase@3.2.0 status`. If it reports that it is not running, run `npx -y supabase@3.2.0 start`. Verify: `npx -y supabase@3.2.0 status -o env | grep -c '^API_URL='` prints `1`.
 
 ## 2. payment-service (design D1, D2, D3, D5)
 
-- [ ] 2.1 Copy the files:
+- [x] 2.1 Copy the files:
   ```bash
   A=openspec/changes/eventing-end-to-end/assets
   cp -r "$A/services/payment-service/." services/payment-service/
@@ -48,7 +48,7 @@ Execution rules (read first):
     ```
   - `git add -A services/payment-service contracts/openapi/payment.yaml .github/workflows/payment-service.yml && git diff --cached --name-status | grep -c '^M'` prints `9`;
   - `git diff --cached --name-status | grep -c '^A'` prints `14`.
-- [ ] 2.2 Run the checks from `services/payment-service`:
+- [x] 2.2 Run the checks from `services/payment-service`:
   - `test -z "$(gofmt -l .)"` exits 0, and `go vet ./...` exits 0;
   - `go test -count=1 ./...` prints only `ok` lines (and `[no test files]` lines);
   - the integration tests:
@@ -59,7 +59,7 @@ Execution rules (read first):
       go test -count=1 -v ./internal/integration/ | grep -c -- '--- PASS'
     ```
     prints `7`, with no `--- FAIL` or `--- SKIP` in the full output.
-- [ ] 2.3 Commit group 2 from the repository root: `git add -A services/payment-service contracts/openapi/payment.yaml .github/workflows/payment-service.yml openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `feat(payment-service): create payments, post them to the ledger and publish payment events`. Verify: `git status --porcelain` is empty.
+- [x] 2.3 Commit group 2 from the repository root: `git add -A services/payment-service contracts/openapi/payment.yaml .github/workflows/payment-service.yml openspec/changes/eventing-end-to-end/tasks.md`, run the secret scan, and commit with message `feat(payment-service): create payments, post them to the ledger and publish payment events`. Verify: `git status --porcelain` is empty.
 
 ## 3. ledger-service (design D1, D3, D4)
 

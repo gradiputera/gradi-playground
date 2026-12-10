@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -18,8 +17,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/gradiputera/gradi-playground/services/payment-service/internal/auth"
-	"github.com/gradiputera/gradi-playground/services/payment-service/internal/httpapi"
 	"github.com/gradiputera/gradi-playground/services/payment-service/internal/migrations"
 )
 
@@ -55,19 +52,20 @@ func TestMigrationsCreateTablesInOwnSchema(t *testing.T) {
 	}
 	defer db.Close()
 
-	var payments, history bool
+	var payments, outbox, history bool
 	err = db.QueryRowContext(ctx, `select to_regclass('payment.payments') is not null,
-	                                      to_regclass('payment.schema_migrations') is not null`).Scan(&payments, &history)
-	if err != nil || !payments || !history {
-		t.Fatalf("payments=%v schema_migrations=%v err=%v", payments, history, err)
+	                                      to_regclass('payment.outbox') is not null,
+	                                      to_regclass('payment.schema_migrations') is not null`).Scan(&payments, &outbox, &history)
+	if err != nil || !payments || !outbox || !history {
+		t.Fatalf("payments=%v outbox=%v schema_migrations=%v err=%v", payments, outbox, history, err)
 	}
 	var version int
 	var dirty bool
 	if err := db.QueryRowContext(ctx, `select version, dirty from payment.schema_migrations`).Scan(&version, &dirty); err != nil {
 		t.Fatal(err)
 	}
-	if version != 1 || dirty {
-		t.Fatalf("version=%d dirty=%v, want 1 and clean", version, dirty)
+	if version != 2 || dirty {
+		t.Fatalf("version=%d dirty=%v, want 2 and clean", version, dirty)
 	}
 }
 
@@ -112,40 +110,4 @@ func guestToken(t *testing.T, e env) string {
 		t.Fatalf("anonymous sign-in: status %d, err %v", resp.StatusCode, err)
 	}
 	return body.AccessToken
-}
-
-func TestSupabaseGuestTokenIsAccepted(t *testing.T) {
-	e := loadEnv(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	verifier, err := auth.NewJWKSVerifier(ctx, e.supabaseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewServer(httpapi.NewHandler(verifier.Middleware))
-	defer server.Close()
-
-	post := func(token string) int {
-		req, err := http.NewRequest(http.MethodPost, server.URL+"/payments", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
-		}
-		resp, err := server.Client().Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp.Body.Close()
-		return resp.StatusCode
-	}
-
-	if status := post(""); status != http.StatusUnauthorized {
-		t.Fatalf("without token: status %d, want 401", status)
-	}
-	if status := post(guestToken(t, e)); status != http.StatusNotImplemented {
-		t.Fatalf("with guest token: status %d, want 501", status)
-	}
 }

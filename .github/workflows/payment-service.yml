@@ -62,7 +62,9 @@ jobs:
         working-directory: .
         run: |
           git show "origin/${{ github.base_ref }}:contracts/openapi/payment.yaml" > "$RUNNER_TEMP/payment-base.yaml"
-          go run github.com/oasdiff/oasdiff@v1.39.0 breaking --fail-on ERR "$RUNNER_TEMP/payment-base.yaml" contracts/openapi/payment.yaml
+          go run github.com/oasdiff/oasdiff@v1.39.0 breaking --fail-on ERR \
+            --err-ignore services/payment-service/oasdiff-ignore.txt \
+            "$RUNNER_TEMP/payment-base.yaml" contracts/openapi/payment.yaml
 
       - uses: supabase/setup-cli@v3
         with:
@@ -93,8 +95,11 @@ jobs:
       - name: Smoke test the container
         run: |
           eval "$(supabase status -o env)"
+          # Throwaway service token key for this run only; ledger-service is not needed for the smoke test.
+          SERVICE_TOKEN_PRIVATE_KEY="$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt)"
           docker run -d --name payment-service --network host \
             -e PORT=8083 -e DATABASE_URL="$LOCAL_DATABASE_URL" -e SUPABASE_URL="$API_URL" \
+            -e LEDGER_URL=http://127.0.0.1:8082 -e SERVICE_TOKEN_PRIVATE_KEY="$SERVICE_TOKEN_PRIVATE_KEY" \
             payment-service:ci
           for i in $(seq 1 30); do
             curl -fsS http://127.0.0.1:8083/health && break

@@ -43,6 +43,11 @@ func FromContext(ctx context.Context) (Identity, bool) {
 	return id, ok
 }
 
+// WithIdentity returns a copy of ctx that carries id, as Middleware does for a valid token.
+func WithIdentity(ctx context.Context, id Identity) context.Context {
+	return context.WithValue(ctx, contextKey{}, id)
+}
+
 // Verifier validates bearer tokens.
 type Verifier struct {
 	keyfunc jwt.Keyfunc
@@ -122,7 +127,7 @@ func (v *Verifier) Middleware(next http.Handler) http.Handler {
 			unauthorized(w, "invalid token")
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, id)))
+		next.ServeHTTP(w, r.WithContext(WithIdentity(r.Context(), id)))
 	})
 }
 
