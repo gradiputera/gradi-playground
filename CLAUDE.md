@@ -16,11 +16,12 @@ Guidance for coding agents working in gradi-playground. Read this file first, th
 | `contracts/` | OpenAPI (per service) and AsyncAPI plus JSON Schema (events) |
 | `openspec/` | System-level specs and cross-service changes |
 | `services/<svc>/openspec/` | Service-level specs and changes |
-| `architecture/adr/` | Architecture decision records (0001-0014) |
+| `architecture/adr/` | Architecture decision records (0001-0015) |
 | `architecture/c4/` | C4 context and container diagrams |
 | `infrastructure/` | Docker/Compose, Kubernetes, Terraform, Ansible (reserved), observability |
 | `docs/` | API, database, security, SRE and postmortems |
 | `load-tests/` | k6 scenarios (planned) |
+| `scripts/` | End-to-end checks against the local stack |
 
 ## Key decisions
 
@@ -36,6 +37,7 @@ Guidance for coding agents working in gradi-playground. Read this file first, th
 - Simulated DC/DRC failover ([ADR 0012](architecture/adr/0012-simulated-dc-drc-failover.md)).
 - Spec-driven development with OpenSpec ([ADR 0013](architecture/adr/0013-spec-driven-development-with-openspec.md)).
 - Real email via Gmail SMTP ([ADR 0014](architecture/adr/0014-real-email-via-gmail-smtp.md)).
+- Service-to-service calls use short-lived ES256 tokens the calling service signs ([ADR 0015](architecture/adr/0015-service-to-service-tokens.md)).
 
 ## Workflow
 

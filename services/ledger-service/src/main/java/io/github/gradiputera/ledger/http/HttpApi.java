@@ -1,12 +1,17 @@
 package io.github.gradiputera.ledger.http;
 
 import io.github.gradiputera.ledger.auth.Identity;
+import io.github.gradiputera.ledger.posting.PostingRequest;
+import io.github.gradiputera.ledger.posting.Postings;
+import io.github.gradiputera.ledger.posting.TraceContext;
 import io.vertx.core.Future;
 import io.vertx.core.Handler;
 import io.vertx.core.Vertx;
+import io.vertx.core.json.DecodeException;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
+import io.vertx.ext.web.handler.BodyHandler;
 import java.util.function.Function;
 import java.util.logging.Logger;
 
@@ -20,18 +25,28 @@ public final class HttpApi {
 
   private HttpApi() {}
 
+  /** Largest accepted request body. */
+  static final long BODY_LIMIT_BYTES = 16 * 1024;
+
   /**
-   * Builds the router. {@code verify} turns a bearer token into an identity; {@code onRejected}
-   * runs after a token was rejected (used to refresh signing keys).
+   * Builds the router. {@code verify} turns a Supabase user token into an identity; {@code
+   * onRejected} runs after such a token was rejected (used to refresh signing keys). {@code
+   * verifyServiceToken} checks the payment-service tokens that {@code POST /ledger/postings}
+   * accepts instead (ADR 0015), and {@code postings} stores the entries.
    */
-  public static Router router(Vertx vertx, Function<String, Future<Identity>> verify, Runnable onRejected) {
+  public static Router router(Vertx vertx, Function<String, Future<Identity>> verify, Runnable onRejected,
+      Function<String, Future<Identity>> verifyServiceToken, Postings postings) {
     Router router = Router.router(vertx);
     router.route().handler(HttpApi::logRequest);
     router.get("/health").handler(ctx -> json(ctx, 200, new JsonObject().put("status", "ok")));
 
     Handler<RoutingContext> authenticate = ctx -> authenticate(ctx, verify, onRejected);
+    Handler<RoutingContext> authenticateService = ctx -> authenticate(ctx, verifyServiceToken, () -> { });
+    router.post("/ledger/postings")
+        .handler(BodyHandler.create(false).setBodyLimit(BODY_LIMIT_BYTES))
+        .handler(authenticateService)
+        .handler(ctx -> post(ctx, postings));
     // Planned endpoints: authenticated now, implemented by later changes (roadmap step 5).
-    router.post("/ledger/postings").handler(authenticate).handler(HttpApi::notImplemented);
     router.get("/ledger/journal").handler(authenticate).handler(HttpApi::notImplemented);
     router.get("/ledger/general-ledger").handler(authenticate).handler(HttpApi::notImplemented);
     router.get("/ledger/trial-balance").handler(authenticate).handler(HttpApi::notImplemented);
@@ -57,6 +72,35 @@ public final class HttpApi {
       } else {
         onRejected.run();
         unauthorized(ctx, "invalid token");
+      }
+    });
+  }
+
+  private static void post(RoutingContext ctx, Postings postings) {
+    JsonObject body;
+    try {
+      body = ctx.body().asJsonObject();
+    } catch (DecodeException | ClassCastException e) {
+      json(ctx, 400, error("invalid_request", "body must be a JSON object"));
+      return;
+    }
+    PostingRequest request;
+    try {
+      request = PostingRequest.parse(body);
+    } catch (IllegalArgumentException e) {
+      json(ctx, 400, error("invalid_request", e.getMessage()));
+      return;
+    }
+    Identity caller = ctx.get(IDENTITY);
+    TraceContext trace = TraceContext.from(
+        ctx.request().getHeader("traceparent"), ctx.request().getHeader("baggage"));
+    postings.post(caller.userId(), request, trace).onComplete(result -> {
+      if (result.succeeded()) {
+        json(ctx, result.result().created() ? 201 : 200, result.result().toJson());
+      } else {
+        // The cause's class only: database messages can quote row values such as user ids.
+        LOG.warning(() -> "posting failed: " + result.cause().getClass().getSimpleName());
+        json(ctx, 500, error("internal_error", "The posting could not be stored."));
       }
     });
   }

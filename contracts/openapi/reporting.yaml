@@ -2,7 +2,7 @@ openapi: 3.1.0
 x-status: planned
 info:
   title: reporting-service API
-  version: 0.1.0
+  version: 0.2.0
 servers: []
 security:
   - bearerAuth: []
@@ -24,24 +24,89 @@ paths:
   /events:
     post:
       summary: Receive a signed CloudEvent from the dispatcher
+      description: >-
+        Standard Webhooks signature (webhook-id, webhook-timestamp, webhook-signature), checked before
+        anything else. A verified event is applied once (the inbox records its id):
+        payment.succeeded.v1 and payment.failed.v1 add to payments per day,
+        platform.sandbox-nightly-reset.v1 empties the read model, and other types are only recorded.
       security: []
+      requestBody:
+        required: true
+        content:
+          application/cloudevents+json:
+            schema:
+              $ref: "#/components/schemas/CloudEvent"
       responses:
-        "2xx":
-          description: Event accepted (processed or already seen).
+        "204":
+          description: Event accepted (processed now or already seen).
+        "400":
+          description: >-
+            The verified body is not a usable CloudEvent (not JSON, no id or type, or a payment event
+            without a UUID data.user_id and an RFC 3339 time with an offset).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Signature or timestamp check failed.
-        "501":
-          description: Not implemented yet (signature verified; processing is planned).
+        "413":
+          description: Body larger than 256 KiB.
   /reports/payments-per-day:
     get:
-      summary: Read-only payments per day summary
+      summary: The caller's payments per UTC day and outcome
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: First day (UTC), YYYY-MM-DD. Default 29 days before `to`.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Last day (UTC), YYYY-MM-DD. Default today. At most 92 days from `from`, both included.
+          schema:
+            type: string
+            format: date
       responses:
         "200":
-          description: Summary rows.
+          description: Days in the range that have payments, ascending.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [from, to, days]
+                properties:
+                  from:
+                    type: string
+                    format: date
+                  to:
+                    type: string
+                    format: date
+                  days:
+                    type: array
+                    items:
+                      type: object
+                      required: [day, succeeded, failed]
+                      properties:
+                        day:
+                          type: string
+                          format: date
+                        succeeded:
+                          type: integer
+                          minimum: 0
+                        failed:
+                          type: integer
+                          minimum: 0
+        "400":
+          description: Invalid date, `from` after `to`, or a range longer than 92 days.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Missing or invalid bearer token.
-        "501":
-          description: Not implemented yet (planned endpoint).
   /sandbox/reset:
     post:
       summary: Delete the caller's reporting rows
@@ -58,3 +123,26 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  schemas:
+    CloudEvent:
+      type: object
+      required: [id, type]
+      properties:
+        id:
+          type: string
+          minLength: 1
+        type:
+          type: string
+          minLength: 1
+        time:
+          type: string
+          format: date-time
+        data: {}
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string

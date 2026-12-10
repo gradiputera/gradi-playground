@@ -4,7 +4,7 @@ Read model of cross-service summaries, built only from events. Built with Python
 
 ## Status
 
-In progress: the service skeleton is in place. It covers health, JWT validation, webhook signature verification, own-schema migrations with the `inbox` table, the container image and CI. `POST /events`, `GET /reports/payments-per-day` and `POST /sandbox/reset` answer `501` after their checks until roadmap steps 4 and 5.
+In progress: the service consumes events (roadmap step 4). Verified events are applied once through the `inbox` table, payment events build the payments-per-day read model, and `GET /reports/payments-per-day` serves it. `POST /sandbox/reset` answers `501` after its checks until roadmap step 5.
 
 ## Responsibilities
 
@@ -19,6 +19,9 @@ In progress: the service skeleton is in place. It covers health, JWT validation,
 | Table | Holds |
 |---|---|
 | `inbox` | `event_id` (primary key), `event_type`, `received_at`: event ids already processed |
+| `payments_daily` | `user_id`, `day` (UTC date of the event's `time`), `outcome` (`succeeded` or `failed`), `payments` (count); primary key (`user_id`, `day`, `outcome`) |
+
+The inbox row and the read-model change are written in one transaction, so a redelivered event changes nothing. Events carry `recipient_email`, but the service never reads or stores it.
 
 ## API
 
@@ -27,14 +30,20 @@ The contract is [contracts/openapi/reporting.yaml](../../contracts/openapi/repor
 | Endpoint | Authentication | Now |
 |---|---|---|
 | `GET /health` | none | `200` with `{"status":"ok"}` |
-| `POST /events` | webhook signature | `401` for a missing, wrong or stale signature; `501` once verified (planned: consume the CloudEvent) |
-| `GET /reports/payments-per-day` | bearer token | `501` (planned: payments per day and outcome) |
+| `POST /events` | webhook signature | `401` for a missing, wrong or stale signature; `400` for a verified body that is not a usable CloudEvent; otherwise `204` (applied, or already seen) |
+| `GET /reports/payments-per-day?from=&to=` | bearer token | `200` with the caller's payments per UTC day and outcome; `400` for an invalid range |
 | `POST /sandbox/reset` | bearer token | `501` (planned: delete the caller's rows) |
 
 Webhook signature (Standard Webhooks, the format the dispatcher in `supabase/` uses):
 - headers `webhook-id`, `webhook-timestamp` (Unix seconds) and `webhook-signature` (one or more space-separated `v1,<base64>` values);
 - the signature is HMAC-SHA256 over `<webhook-id>.<webhook-timestamp>.<raw body>`, keyed with the base64 key of the `whsec_` secret;
 - the comparison is timing-safe, and timestamps more than 5 minutes away from now are rejected.
+
+Payments per day:
+- `from` and `to` are UTC dates in the form `YYYY-MM-DD`. `to` defaults to today and `from` to 29 days before `to`;
+- `from` must not be after `to`, and a range covers at most 92 days (both ends included);
+- the response lists only days that have payments, in ascending order: `{"from": "...", "to": "...", "days": [{"day": "2026-11-23", "succeeded": 2, "failed": 1}]}`;
+- only the caller's own payments are counted.
 
 Tokens are Supabase Auth access tokens, validated with PyJWT (ADR 0007):
 - the signature is checked with keys from `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`;
@@ -47,7 +56,11 @@ A missing or invalid token gets `401` with `WWW-Authenticate: Bearer`. Every err
 ## Events
 
 - Publishes: none.
-- Consumes: `payment.succeeded.v1`, `payment.failed.v1`, `ledger.entry-posted.v1` (consumer group `reporting`). Planned.
+- Consumes (consumer group `reporting`), each answered `204` once applied:
+  - `payment.succeeded.v1` and `payment.failed.v1`: add one payment to `payments_daily` for `data.user_id`, on the UTC day of `time`;
+  - `ledger.entry-posted.v1`: recorded in the inbox only, for later summaries;
+  - `platform.sandbox-nightly-reset.v1`: empties `payments_daily`;
+  - any other type: recorded in the inbox only.
 
 ## Configuration
 
@@ -121,8 +134,13 @@ These are owner actions. Agents never run them.
    - `https://<reporting-project>.vercel.app/health` returns `{"status":"ok"}`;
    - `POST /events` without a signature returns `401`;
    - `GET /reports/payments-per-day` and `POST /sandbox/reset` without a token return `401`.
-
-The dispatcher's endpoint URL for the `reporting` consumer is set in roadmap step 4, when the service starts processing events.
+5. **Dispatcher endpoint.** Once the service processes events, point the `reporting` consumer at it in the SQL editor:
+   ```sql
+   update eventbus.consumers
+      set endpoint_url = 'https://<reporting-project>.vercel.app/events'
+    where consumer_group = 'reporting';
+   ```
+   Queued events are then delivered within seconds. Check with `select * from eventbus.delivery_status;` or by calling `GET /reports/payments-per-day` with a token after a payment.
 
 ## Related
 

@@ -15,6 +15,17 @@ export function connect(databaseUrl: string) {
   });
 }
 
+/** The runtime pool for event processing: a few connections, closed when idle. */
+export function connectPool(databaseUrl: string) {
+  return postgres(databaseUrl, {
+    max: 3,
+    connect_timeout: 10,
+    idle_timeout: 20,
+    onnotice: () => {},
+    connection: { statement_timeout: 10_000, application_name: 'notification-service' },
+  });
+}
+
 /**
  * Applies pending Drizzle Kit migrations (drizzle/) to the notification schema and returns how many
  * ran. The history table, notification.__drizzle_migrations, has Drizzle's own format.

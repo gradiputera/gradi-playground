@@ -1,0 +1,5 @@
+# Expected oasdiff findings for roadmap step 4 (OpenSpec change eventing-end-to-end), approved by the owner.
+# These endpoints were planned 501 stubs on main with no callers; this change gives them their real contract.
+# The findings cannot recur once main holds the implemented contract.
+POST /ledger/postings the endpoint scheme security `bearerAuth` was removed from the API
+POST /ledger/postings added required request body

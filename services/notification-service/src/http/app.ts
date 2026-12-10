@@ -1,5 +1,6 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import type { Identity, TokenVerifier } from '../auth/verifier.ts';
+import type { EventHandler } from '../events/processor.ts';
 import { log } from '../log.ts';
 import { verifyWebhook } from '../webhooks/signature.ts';
 
@@ -7,6 +8,8 @@ export interface AppDeps {
   verifyToken: TokenVerifier;
   /** Key bytes of the dispatcher's whsec_ signing secret. */
   webhookKey: Buffer;
+  /** Processes a verified event body (inbox, then email). */
+  handleEvent: EventHandler;
   /** Current time in seconds; the tests pass a fixed clock. */
   nowSeconds?: () => number;
 }
@@ -63,9 +66,10 @@ export function createApp(deps: AppDeps): Express {
   });
 
   // Dispatcher webhooks: only a valid Standard Webhooks signature within the tolerance gets past
-  // this point. The raw body is kept as text, because the signature covers its exact bytes.
-  // Processing (inbox, email) arrives with roadmap step 4.
-  app.post('/events', express.text({ type: () => true, limit: '256kb' }), (req, res) => {
+  // this point. The raw body is kept as text, because the signature covers its exact bytes. A
+  // verified event answers 204 once it is in the inbox, whatever happens to its email; a body that
+  // is not a well-formed event answers 400, and a database error 500, so the dispatcher retries.
+  app.post('/events', express.text({ type: () => true, limit: '256kb' }), async (req, res) => {
     const check = verifyWebhook(
       deps.webhookKey,
       {
@@ -80,7 +84,11 @@ export function createApp(deps: AppDeps): Express {
       log.warn('webhook rejected', { reason: check.reason });
       return error(res, 401, 'unauthorized', 'invalid webhook signature');
     }
-    notImplemented(req, res);
+    const result = await deps.handleEvent(typeof req.body === 'string' ? req.body : '');
+    if (result.status === 400) {
+      return error(res, 400, 'invalid_event', 'The body is not a well-formed event.');
+    }
+    res.status(204).end();
   });
 
   // Planned endpoint: authenticated now, implemented by a later change (roadmap step 5).
