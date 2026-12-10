@@ -1,0 +1,88 @@
+name: eventing-e2e
+
+# One payment per scenario through payment, ledger, the event bus, notification and reporting,
+# against the local Supabase stack (scripts/e2e-eventing.sh).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/payment-service/**"
+      - "services/ledger-service/**"
+      - "services/notification-service/**"
+      - "services/reporting-service/**"
+      - "supabase/config.toml"
+      - "supabase/migrations/**"
+      - "supabase/seed.sql"
+      - "scripts/e2e-eventing.sh"
+      - ".github/workflows/eventing-e2e.yml"
+  pull_request:
+    paths:
+      - "services/payment-service/**"
+      - "services/ledger-service/**"
+      - "services/notification-service/**"
+      - "services/reporting-service/**"
+      - "supabase/config.toml"
+      - "supabase/migrations/**"
+      - "supabase/seed.sql"
+      - "scripts/e2e-eventing.sh"
+      - ".github/workflows/eventing-e2e.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  eventing-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Dummy values so env() references in supabase/config.toml resolve. Not real credentials.
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ci-dummy-client-id
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ci-dummy-secret
+      SUPABASE_AUTH_CAPTCHA_SECRET: ci-dummy-captcha
+      SUPABASE_CLI: supabase
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: services/payment-service/go.mod
+          cache-dependency-path: services/payment-service/go.sum
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: services/notification-service/package-lock.json
+
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.9"
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: services/reporting-service/uv.lock
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.2.0
+
+      - name: Generate an ephemeral JWT signing key
+        run: |
+          echo '[]' > supabase/signing_keys.json
+          supabase gen signing-key --algorithm ES256 --append
+
+      # Database, auth, gateway and Mailpit (the notification-service SMTP target).
+      - name: Start the local Supabase stack
+        run: supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: End-to-end payment flow
+        run: bash scripts/e2e-eventing.sh
+
+      - name: Stop the local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
