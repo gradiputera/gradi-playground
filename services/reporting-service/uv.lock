@@ -406,15 +406,15 @@ wheels = [
 
 [[package]]
 name = "pg8000"
-version = "1.31.6"
+version = "1.31.8"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "python-dateutil" },
     { name = "scramp" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f0/3d/34ee10f4b7d050c02008a132701d6c61722a404b334909247e44633605cb/pg8000-1.31.6.tar.gz", hash = "sha256:553b240256d4b2d8f0ad2af28d07df1f9980247f74ac98d2c2b573762ec1ff1b", size = 119018, upload-time = "2026-10-26T17:58:57.618Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6f/b0/487dce1bc2e41bd8b8ad09d0f28c8e19fe2a85a8c9acfd1b050c729e076b/pg8000-1.31.8.tar.gz", hash = "sha256:15708af736c94f3949595b34001affb63b7e3b168ff933d019fbc4e0582dbad3", size = 122712, upload-time = "2026-12-03T22:19:18.702Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a4/f6/28aa670fead0076daf55a59cbcfa1bb0ace9568427eb2c463f2598e8bb23/pg8000-1.31.6-py3-none-any.whl", hash = "sha256:1ffe27af94fa5b37ce6885b98d591dc75562ff076859bf50ca7729af59345a80", size = 57878, upload-time = "2026-10-26T17:58:55.653Z" },
+    { url = "https://files.pythonhosted.org/packages/47/c7/9d56b5588edc99deafa5944addc1911de9ad2df8efa48e8fe5c2902ffab1/pg8000-1.31.8-py3-none-any.whl", hash = "sha256:81835b63d39f84a4b8aa8b2f1ae512c25cbc167f9dc361daf9755f7fb8e66a21", size = 58770, upload-time = "2026-12-03T22:19:16.371Z" },
 ]
 
 [[package]]
@@ -555,7 +555,7 @@ dev = [
 requires-dist = [
     { name = "alembic", specifier = "==1.20.1" },
     { name = "fastapi", specifier = "==0.165.0" },
-    { name = "pg8000", specifier = "==1.31.6" },
+    { name = "pg8000", specifier = "==1.31.8" },
     { name = "pyjwt", extras = ["crypto"], specifier = "==2.15.1" },
     { name = "sqlalchemy", specifier = "==2.1.9" },
     { name = "uvicorn", specifier = "==0.54.0" },
