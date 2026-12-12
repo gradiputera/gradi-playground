@@ -10,7 +10,7 @@ dependencies = [
   "pg8000==1.31.6",
   "pyjwt[crypto]==2.15.1",
   "sqlalchemy==2.1.9",
-  "uvicorn==0.54.0",
+  "uvicorn==0.56.0",
 ]
 
 [dependency-groups]
