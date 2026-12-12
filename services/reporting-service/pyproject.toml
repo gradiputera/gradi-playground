@@ -6,7 +6,7 @@ license = "MIT"
 requires-python = ">=3.13,<3.14"
 dependencies = [
   "alembic==1.20.1",
-  "fastapi==0.165.0",
+  "fastapi==0.166.0",
   "pg8000==1.31.6",
   "pyjwt[crypto]==2.15.1",
   "sqlalchemy==2.1.9",
