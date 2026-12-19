@@ -3,7 +3,7 @@
 
 FROM composer:2.11.2 AS composer
 
-FROM dunglas/frankenphp:1.14.0-php8.4.28-trixie AS build
+FROM dunglas/frankenphp:1.14.1-php8.4.28-trixie AS build
 COPY --from=composer /usr/bin/composer /usr/bin/composer
 RUN install-php-extensions zip
 WORKDIR /app
@@ -12,7 +12,7 @@ RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-a
 COPY . .
 RUN composer dump-autoload --no-dev --optimize --classmap-authoritative --no-scripts
 
-FROM dunglas/frankenphp:1.14.0-php8.4.28-trixie
+FROM dunglas/frankenphp:1.14.1-php8.4.28-trixie
 RUN install-php-extensions pdo_pgsql opcache \
     && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
     # A non-root user binds 8080, so FrankenPHP needs no extra capability.
